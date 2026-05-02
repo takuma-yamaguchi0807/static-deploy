@@ -1,0 +1,30 @@
+name: Deploy Static Site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ① Checkout
+        uses: actions/checkout@v4
+
+      - name: ② OIDC認証 / IAM Role assume
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-northeast-1
+
+      - name: ③ S3へアップロード
+        run: aws s3 sync ./static s3://${{ vars.S3_BUCKET }} --delete
+
+      - name: ④ CloudFrontキャッシュ削除
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }} \
+            --paths "/*"
